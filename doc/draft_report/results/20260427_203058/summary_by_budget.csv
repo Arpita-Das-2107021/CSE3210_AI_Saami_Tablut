@@ -1,0 +1,4 @@
+budget_s,games,minimax_wins,monte_carlo_wins,draws,minimax_win_rate_pct,monte_carlo_win_rate_pct,draw_rate_pct,avg_plies,minimax_avg_move_s,monte_carlo_avg_move_s,minimax_p95_move_s,monte_carlo_p95_move_s
+0.030,2,1,1,0,50.00,50.00,0.00,16.00,0.500808,0.458716,0.532995,0.618588
+0.050,2,0,1,1,0.00,50.00,50.00,35.00,0.376623,0.393812,0.523917,0.403846
+0.100,2,1,1,0,50.00,50.00,0.00,24.00,0.497879,0.821976,0.515429,0.850937

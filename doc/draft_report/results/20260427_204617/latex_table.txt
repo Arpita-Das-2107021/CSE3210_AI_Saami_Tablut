@@ -1,0 +1,10 @@
+\begin{tabular}{rrrrrr}
+\toprule
+Time/Move (s) & Games & Minimax Win\% & Monte Carlo Win\% & Draw\% & Avg Plies \\
+\midrule
+0.10 & 6 & 50.0 & 50.0 & 0.0 & 27.7 \\
+0.50 & 6 & 0.0 & 66.7 & 33.3 & 20.7 \\
+1.00 & 6 & 33.3 & 33.3 & 33.3 & 41.3 \\
+1.50 & 6 & 33.3 & 33.3 & 33.3 & 21.2 \\
+\bottomrule
+\end{tabular}

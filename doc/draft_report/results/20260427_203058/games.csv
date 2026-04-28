@@ -1,0 +1,7 @@
+budget_s,game_index,black_agent,white_agent,utility,winner,plies,minimax_outcome,monte_carlo_outcome,minimax_avg_move_s,monte_carlo_avg_move_s
+0.030,1,minimax,monte_carlo,1,white,16,loss,win,0.536572,0.281080
+0.030,2,monte_carlo,minimax,1,white,16,win,loss,0.465045,0.636351
+0.050,3,monte_carlo,minimax,0,draw,54,draw,draw,0.212962,0.404961
+0.050,4,minimax,monte_carlo,1,white,16,loss,win,0.540283,0.382662
+0.100,5,minimax,monte_carlo,1,white,32,loss,win,0.517379,0.854155
+0.100,6,monte_carlo,minimax,1,white,16,win,loss,0.478379,0.789797

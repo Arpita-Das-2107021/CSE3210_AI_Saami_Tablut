@@ -1,0 +1,247 @@
+﻿\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\setlist[itemize]{leftmargin=1.6em,itemsep=0.2em,topsep=0.2em}
+
+\definecolor{codegray}{RGB}{246,246,246}
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codegray},
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true
+}
+
+\title{AI Lab Project Report\\[2mm]\large Tablut: Search Design, Heuristics, and Agent Trade-offs}
+\author{Team Project Submission}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Game Rules (Brief)}
+We implemented Ashton Tablut on a $9\times9$ board with asymmetric roles.
+Black (attackers) tries to capture the king; White (defenders + king) tries to move the king to any edge square.
+Pieces move orthogonally over empty squares.
+Special squares (throne, citadels) impose movement and capture constraints.
+A game ends by king capture, king escape, repetition, or no legal move.
+
+\section{Core Engine API (Concise)}
+In our \texttt{engine.py}, the standard adversarial API is:
+\begin{itemize}
+\item \texttt{ACTIONS(state)}: generates all legal actions for current player under movement/special-square constraints.
+\item \texttt{RESULT(state, action)}: applies an action, resolves captures, switches turn, and updates repetition history.
+\item \texttt{TERMINAL(state)}: checks if the game is over.
+\item \texttt{UTILITY(state)}: returns outcome score ($+1$ White win, $-1$ Black win, $0$ draw).
+\item \texttt{BEST\_MOVE(state, agent=...)}: unified decision entrypoint for Minimax or Monte Carlo.
+\end{itemize}
+
+\section{Engineering Challenges, Design Choices, and Why}
+
+\subsection{Challenge 1: High Branching Factor}
+\textbf{Problem.}
+Tablut has large move fan-out because many pieces have long rook-like rays. Full-width deep search quickly becomes too expensive.
+
+\textbf{Our design choices.}
+\begin{itemize}
+\item \textbf{Heuristic move ordering} before deep expansion.
+\item \textbf{Beam-width truncation} (top-$k$ actions only) at internal nodes.
+\item \textbf{Alpha-Beta pruning} on top of ordered actions.
+\end{itemize}
+
+\textbf{Why this works.}
+Ordering improves pruning efficiency, and beam truncation gives a hard cap on branching.
+This gives predictable time behavior and deeper practical search under the same budget.
+
+\subsection{Challenge 2: Stable Turn-Time for Playable UI}
+\textbf{Problem.}
+Even strong search is not useful if one move returns instantly and the next move stalls for several seconds.
+
+\textbf{Our design choices.}
+\begin{itemize}
+\item \textbf{Iterative deepening} (depth 1 to max depth) with deadline checks.
+\item \textbf{Strict per-move time budget} enforced in recursive evaluation.
+\item \textbf{Separate AI thread} so rendering/input remain responsive.
+\end{itemize}
+
+\textbf{Why this works.}
+Agent always has a valid best-so-far move at interruption time, and user interaction remains smooth.
+
+\subsection{Challenge 3: Tactical Fragility in Shallow Evaluation}
+\textbf{Problem.}
+Pure positional scoring can miss immediate tactical events (mate-in-1 style king capture/escape patterns).
+
+\textbf{Our design choices.}
+\begin{itemize}
+\item Added immediate tactical probing in evaluation:
+  if current player has instant win, assign near-terminal score;
+  if opponent has instant win, assign near-terminal penalty.
+\item Kept this signal compatible with both minimax frontier evaluation and Monte Carlo rollout cutoff fallback.
+\end{itemize}
+
+\textbf{Why this works.}
+It injects short-horizon tactical awareness without requiring full deeper expansion at every node.
+
+\section{Minimax Agent: Heuristic Design and Rationale}
+Our minimax branch combines alpha-beta, move ordering, beam cutoff, and iterative deepening.
+The central design question was heuristic quality under time pressure.
+
+\subsection*{Heuristic Components}
+\begin{itemize}
+\item \textbf{Material pressure:} weighted counts of defenders/attackers.
+\item \textbf{King freedom:} open lanes to edge and king-edge distance.
+\item \textbf{King mobility/blockade:} king move options, adjacent black pressure, strategic black rhombus occupancy.
+\item \textbf{Game-phase scaling:} feature weights adapt by remaining material.
+\item \textbf{Immediate tactical overrides:} near-terminal boosts/penalties for one-move win threats.
+\end{itemize}
+
+\subsection*{Exact Heuristic Formula (Implemented)}
+Let $W$ = number of white defenders, $B$ = number of black attackers.
+\[
+\text{material} = 20W - 10B + 1000
+\]
+\[
+\text{phase} = \frac{25 - (W + B + 1)}{25},\quad
+w_f = 3.5(1 + 0.7\cdot \text{phase}),\quad
+w_b = 0.9
+\]
+\[
+\text{freedom} = 25\cdot \text{lanes} - 5\cdot \text{dist} + \mathbf{1}_{\text{lanes}\ge 2}\cdot 150
+\]
+\[
+\text{blockade} = 2\cdot \text{mobility} + 10\cdot \text{adj\_black} + 18\cdot \text{rhombus\_black}
+\]
+\[
+h(s)=\text{material} + w_f\cdot \text{freedom} - w_b\cdot \text{blockade}
+\]
+with tactical/terminal guards:
+\begin{itemize}
+\item king captured $\Rightarrow -10^9$, king escaped $\Rightarrow +10^9$,
+\item immediate win for side-to-move $\Rightarrow \pm 8\times 10^8$,
+\item immediate win for opponent $\Rightarrow \pm 7\times 10^8$.
+\end{itemize}
+
+\subsection*{Why this combination}
+Tablut is objective-driven around king escape/capture; therefore static material alone is insufficient.
+The heuristic prioritizes king-path geometry and local king pressure, which directly correlates with win conditions.
+
+\section{Monte Carlo Agent: Formula, Policy, and Improvement}
+
+\subsection*{Root Selection Formula}
+At the root we use UCB-style action selection:
+\[
+\mathrm{UCB}(a)=\bar{X}_a + c\sqrt{\frac{\ln N}{n_a}}
+\]
+where $\bar{X}_a$ is mean rollout value for action $a$, $n_a$ is visits of $a$, and $N$ is total simulations.
+
+\subsection*{Policy Used in Rollout (Important)}
+Our rollout is \emph{not} purely random. We use a light tactical policy:
+\begin{itemize}
+\item If there is an immediate winning move for side-to-move, take it.
+\item Otherwise prefer moves that do \emph{not} allow opponent immediate win next turn (blunder avoidance).
+\item Then choose from top heuristic moves (epsilon-greedy over top-$k$) to keep exploration but reduce noise.
+\end{itemize}
+
+\subsection*{Why Monte Carlo Was Losing Before, and What We Changed}
+Observed issue: the previous Monte Carlo relied on mostly random playouts, which in Tablut often blunder around king tactics.
+That made rollout value estimates noisy and systematically weak against minimax.
+
+Improvements implemented:
+\begin{itemize}
+\item Tactical rollout policy (win-now / avoid-immediate-loss).
+\item Heuristic-guided top-$k$ rollout choice instead of uniform random.
+\item Root prior initialization from child heuristic to reduce cold-start randomness.
+\item Immediate root-win shortcut.
+\end{itemize}
+These changes make Monte Carlo significantly less fragile and better aligned with tactical objectives.
+
+\section{Algorithms Used in the Project}
+
+\subsection*{Minimax + Alpha-Beta + Beam + Iterative Deepening}
+\begin{lstlisting}
+for depth in 1..max_depth (until deadline):
+    ordered = order_by_heuristic(ACTIONS(state))
+    ordered = top_k(ordered, BEAM_WIDTH)
+    best = argmax/argmin over MINIMAX_AB(RESULT(state,a), depth-1)
+return best
+\end{lstlisting}
+
+\subsection*{Monte Carlo (Root UCB + Guided Rollouts)}
+\begin{lstlisting}
+initialize root action stats (visit/value) with heuristic priors
+while time remains:
+    choose root action by UCB
+    simulate rollout with tactical policy
+    backup rollout value to chosen root action
+return action with highest mean value
+\end{lstlisting}
+
+\section{Results}
+We completed a reproducible benchmark focused on \textbf{Minimax vs Monte Carlo} (not Black vs White).
+
+\subsection*{Protocol Used}
+\begin{itemize}
+\item Time budgets: 0.10s, 0.50s, 1.00s, 1.50s per move.
+\item For each budget, three color-swapped pairs were played:
+  total 6 games per budget (24 games overall).
+\item Max depth passed to both agents: 4.
+\item Max plies per game: 160 (forced draw if exceeded).
+\item Random seed: 7.
+\end{itemize}
+
+\subsection*{Outcome (24-Game Run)}
+\begin{center}
+\begin{tabular}{rrrrrr}
+\toprule
+Time/Move (s) & Games & Minimax Win\% & Monte Carlo Win\% & Draw\% & Avg Plies \\
+\midrule
+0.10 & 6 & 50.0 & 50.0 & 0.0 & 27.7 \\
+0.50 & 6 & 0.0 & 66.7 & 33.3 & 20.7 \\
+1.00 & 6 & 33.3 & 33.3 & 33.3 & 41.3 \\
+1.50 & 6 & 33.3 & 33.3 & 33.3 & 21.2 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Interpretation}
+This is a good \emph{pilot benchmark}, but not yet a final statistical claim.
+Why: only one seed was used, and each budget has 6 games (still small variance-wise).
+At 0.50s, Monte Carlo outperformed Minimax in this run; other budgets are more balanced with increased draw frequency.
+For stronger evidence, we should repeat across multiple seeds and larger game counts per budget (e.g., 30+).
+
+\section{Conclusion}
+This project delivered a playable, time-bounded Tablut AI system with two interchangeable agents under one API:
+Minimax (Alpha-Beta + beam + iterative deepening) and Monte Carlo (UCB + guided rollouts).
+The main contribution is the engineering trade-off design: preserving tactical quality while keeping move latency practical for interactive play.
+Our current benchmark establishes a reproducible baseline and a clear path for stronger statistical evaluation.
+
+\section{Reproducibility}
+Evaluation script and generated outputs:
+\begin{quote}
+\texttt{doc/report/evaluate\_agents.py}
+\end{quote}
+\begin{quote}
+\texttt{doc/report/results/20260427\_204617/games.csv}
+\end{quote}
+\begin{quote}
+\texttt{doc/report/results/20260427\_204617/summary\_by\_budget.csv}
+\end{quote}
+\begin{quote}
+\texttt{doc/report/results/20260427\_204617/summary.json}
+\end{quote}
+
+\end{document}

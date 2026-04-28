@@ -1,0 +1,2 @@
+black_agent,white_agent,games,time_limit_s,notes
+minimax,monte_carlo,2,0.2,placeholder_only

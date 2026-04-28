@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "generated_at": "2026-04-27T21:03:25.384799",
+    "seed": 7,
+    "budgets": [
+      0.1,
+      0.5,
+      1.0,
+      1.5
+    ],
+    "rounds": 3,
+    "max_depth": 4,
+    "max_plies": 160,
+    "protocol": "Minimax vs MonteCarlo with color-swapped paired games per round"
+  },
+  "summary_by_budget": [
+    {
+      "budget_s": 0.1,
+      "games": 6,
+      "minimax_wins": 3,
+      "monte_carlo_wins": 3,
+      "draws": 0,
+      "minimax_win_rate_pct": 50.0,
+      "monte_carlo_win_rate_pct": 50.0,
+      "draw_rate_pct": 0.0,
+      "avg_plies": 27.666666666666668,
+      "minimax_avg_move_s": 0.482491283714428,
+      "monte_carlo_avg_move_s": 0.8000969636962444,
+      "minimax_p95_move_s": 0.5581059968735644,
+      "monte_carlo_p95_move_s": 1.0200994656270268
+    },
+    {
+      "budget_s": 0.5,
+      "games": 6,
+      "minimax_wins": 0,
+      "monte_carlo_wins": 4,
+      "draws": 2,
+      "minimax_win_rate_pct": 0.0,
+      "monte_carlo_win_rate_pct": 66.66666666666667,
+      "draw_rate_pct": 33.333333333333336,
+      "avg_plies": 20.666666666666668,
+      "minimax_avg_move_s": 0.7585137733880883,
+      "monte_carlo_avg_move_s": 1.5819538341271977,
+      "minimax_p95_move_s": 0.847325999376244,
+      "monte_carlo_p95_move_s": 2.1534996450019515
+    },
+    {
+      "budget_s": 1.0,
+      "games": 6,
+      "minimax_wins": 2,
+      "monte_carlo_wins": 2,
+      "draws": 2,
+      "minimax_win_rate_pct": 33.333333333333336,
+      "monte_carlo_win_rate_pct": 33.333333333333336,
+      "draw_rate_pct": 33.333333333333336,
+      "avg_plies": 41.333333333333336,
+      "minimax_avg_move_s": 1.3277757768962037,
+      "monte_carlo_avg_move_s": 2.7314984654299024,
+      "minimax_p95_move_s": 1.4402084554809034,
+      "monte_carlo_p95_move_s": 3.2522059300003705
+    },
+    {
+      "budget_s": 1.5,
+      "games": 6,
+      "minimax_wins": 2,
+      "monte_carlo_wins": 2,
+      "draws": 2,
+      "minimax_win_rate_pct": 33.333333333333336,
+      "monte_carlo_win_rate_pct": 33.333333333333336,
+      "draw_rate_pct": 33.333333333333336,
+      "avg_plies": 21.166666666666668,
+      "minimax_avg_move_s": 1.9263412110044855,
+      "monte_carlo_avg_move_s": 2.693704541034528,
+      "minimax_p95_move_s": 2.0884755895846565,
+      "monte_carlo_p95_move_s": 3.004761815577429
+    }
+  ]
+}
